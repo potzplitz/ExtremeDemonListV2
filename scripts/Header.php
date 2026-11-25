@@ -27,7 +27,7 @@ class Header implements BaseScript {
             "DISP_LOGINBTN" => ((SESS_USERID == -1) ? "" : "hiddenIp"),
             "DISP_USER" => ((SESS_USERID == -1) ? "hiddenIp" : ""),
             "USERNAME" => h($username),
-            "PROFILE_PICTURE" => URL_HTBASE . "api/profilepicture/" . SESS_USERID,
+            "PROFILE_PICTURE" => URL_HTBASE . "api/profilepicture/" . SESS_USERID . "?v=" . time(),
             "BURGERMENU" => $this->render_burger($username),
             "BREADCRUMB"  => MainController::getBreadcrumb(),
             "MOBILE_BREADCRUMB" => MainController::getBreadcrumb("mobile"),
@@ -45,7 +45,7 @@ class Header implements BaseScript {
             "DISP_LOGINBTN" => ((SESS_USERID == -1) ? "" : "hiddenIp"),
             "DISP_USER" => ((SESS_USERID == -1) ? "hiddenIp" : ""),
             "USERNAME" => h($username),
-            "PROFILE_PICTURE" => URL_HTBASE . "api/profilepicture/" . SESS_USERID,
+            "PROFILE_PICTURE" => URL_HTBASE . "api/profilepicture/" . SESS_USERID . "?v=" . time(),
             "IS_LOGGED_IN" => (IS_LOGGED_IN ? "" : "hiddenIp"),
         ]);
         $Template->compile_template();
