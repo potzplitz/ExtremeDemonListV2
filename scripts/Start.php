@@ -18,10 +18,14 @@ class Start implements BaseScript {
         $rows = $this->wrap_section();
 
         $changelog = "";
+        $show_changelog = false;
 
         if(IS_LOGGED_IN) {
             $changelog = $this->check_changelog_git();
             MainController::addJavascript("start/changelog.js");
+
+            $show_changelog = ($changelog !== "" ? "true" : "false");
+            $show_changelog = ($this->get_settings()['show_changelog'] == 1 ? true : false);
         }
 
         $Template = new Template();
@@ -35,6 +39,17 @@ class Start implements BaseScript {
         ]);
         $Template->compile_template();
         $Template->show_template();
+    }
+
+    private function get_settings() {
+        $DB = new Database();
+        $query = "SELECT * from settings where user_id = :user_id";
+        $binds = [
+            "user_id" => SESS_USERID,
+        ];
+
+        $DB->query2($query, $binds);
+        return $DB->RSArray[0];
     }
 
     private function set_read() {

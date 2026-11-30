@@ -12,21 +12,22 @@ class Settings implements BaseScript {
             $this->update_userdata(INS);
         } else if(ROUTE == "/account/pfp" && IS_LOGGED_IN) {
             $this->update_pfp();
-        } else if(ROUTE == "/account/settings" && IS_LOGGED_IN && !empty(INS['order_mainpage'])) {
-            $this->update_mainpage_order();
+        } else if(ROUTE == "/account/settings" && IS_LOGGED_IN && !empty(INS['order_mainpage']) || !empty(INS['toggle_changelog'])) {
+            $this->update_mainpage();
         }
     }
-    private function update_mainpage_order() {
+    private function update_mainpage() {
         $DB = new Database();
 
-        if(!json_validate(INS['order_mainpage'])) {
-            die();
-        }
+        $settings = $this->get_settings();
 
-        $query = "UPDATE settings set mainpage_order = :mainpage_order where user_id = :user_id";
+        $order = INS['order_mainpage'] ?? $settings['mainpage_order'] ?? json_encode(MAINPAGE_SECTIONS);
+
+        $query = "UPDATE settings set mainpage_order = :mainpage_order, show_changelog = :changelog where user_id = :user_id";
         $binds = [
-            "mainpage_order" => INS['order_mainpage'],
-            "user_id" => SESS_USERID
+            "mainpage_order" => $order,
+            "user_id" => SESS_USERID,
+            "changelog" => (INS['toggle_changelog'] == "checked" ? "1" : 0)
         ];
 
         $DB->query2($query, $binds);
@@ -127,8 +128,9 @@ class Settings implements BaseScript {
     private function show_settings() {
         
         $user = $this->get_userdata();
+        $settings = $this->get_settings();
 
-        $order = $this->get_mainpage_order();
+        $order = json_decode($settings['mainpage_order'], true) ?? MAINPAGE_SECTIONS;
 
         $Template = new Template();
         $Template->load_template("settings/overview.php");
@@ -137,22 +139,23 @@ class Settings implements BaseScript {
             "EMAIL" => $user[0]['email'],
             "PFP_URL" => URL_HTBASE . "api/profilepicture/" . SESS_USERID,
             "MAINPAGE_SECTIONS" => $this->render_mainpage_sections($order),
-            "MAINPAGE_ORDER" => htmlspecialchars(json_encode($order), ENT_QUOTES)
+            "MAINPAGE_ORDER" => htmlspecialchars(json_encode($order), ENT_QUOTES),
+            "CHECKED" => ($settings['show_changelog'] == 1 ? "checked" : ""),
         ]);
         $Template->compile_template();
         $Template->show_template();
     }
 
-    private function get_mainpage_order() {
+    private function get_settings() {
         $DB = new Database();
 
-        $query = "SELECT mainpage_order from settings where user_id = :user_id";
+        $query = "SELECT * from settings where user_id = :user_id";
         $binds = [
             "user_id" => SESS_USERID
         ];
         $DB->query2($query, $binds);
 
-        return json_decode($DB->RSArray[0]['mainpage_order'], true) ?? MAINPAGE_SECTIONS;
+        return $DB->RSArray[0];
     }
 
     private function render_mainpage_sections(array $order) {
