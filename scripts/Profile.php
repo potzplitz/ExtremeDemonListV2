@@ -67,7 +67,6 @@ class Profile implements BaseScript {
             "LINK" => "#",
             "LOCALE" => "",
             "ICONS" => "",
-            // "ICONS" => $this->render_profile_icons(),
         ]);
         $Template->compile_template();
         $Template->show_template();
