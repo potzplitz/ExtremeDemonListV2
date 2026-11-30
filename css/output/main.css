@@ -3010,6 +3010,14 @@ main {
     display: flex;
     flex-direction: column;
     gap: 1rem; }
+    @media (min-width: 768px) {
+      .gdSettings__settings__mainpage_general {
+        border-left: 1px solid #4189c8; } }
+    @media (max-width: 768px) {
+      .gdSettings__settings__mainpage_general {
+        border-top: 1px solid #4189c8; } }
+    .gdSettings__settings__mainpage_general label {
+      color: white; }
   .gdSettings__hint {
     margin: 0;
     font-size: .9rem;

@@ -49,9 +49,15 @@
                 <input type="hidden" name="order_mainpage" value='<-MAINPAGE_ORDER->' data-order-input>
                 <input class="gdBtn" value="Save Order" type="submit">
             </form>
-            <div class="gdSettings__settings">
-
-            </div>
+            <form class="gdSettings__settings__mainpage_general d-flex flex-column align-items-start justify-content-between gap-5 h-100 px-lg-4 py-2 pb-0" action="<-URL_HTBASE->account/settings" method="POST">
+                <div>
+                    <div class="d-flex flex-row gap-2">
+                        <input type="checkbox" id="toggle_changelog" name="toggle_changelog" value="<-CHECKED->" <-CHECKED->>
+                        <label for="toggle_changelog">Enable Changelog Popup</label>
+                    </div>
+                </div>
+                <input class="gdBtn" value="Save" type="submit">
+            </form>
         </div>
     </div>
 </section>
