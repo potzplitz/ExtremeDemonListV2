@@ -27,4 +27,6 @@ const ROUTEMAP = [
     "/account/pfp" => "Settings",
     "/api/auth/account/login" => "ApiAuth",
     "/api/auth/session/renew" => "RenewToken",
+    "/api/account/gdtoken/request" => "Settings",
+    "/api/account/gdtoken/validate" => "Settings",
 ];

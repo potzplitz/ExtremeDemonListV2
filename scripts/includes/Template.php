@@ -11,7 +11,8 @@ class Template {
 
         $vars = [
             "DIR_ROOT" => DIR_ROOT,
-            "URL_HTBASE" => URL_HTBASE
+            "URL_HTBASE" => URL_HTBASE,
+            "TIMESTAMP" => time(),
         ];
 
         $placeholder = array_merge($placeholder, $vars);
