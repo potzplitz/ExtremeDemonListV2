@@ -31,4 +31,5 @@ const ROUTEMAP = [
     "/api/account/gdtoken/validate" => "Settings",
     "/api/account/gdtoken/link" => "Settings",
     "/api/account/gdtoken/unlink" => "Settings",
+    "/api/gdbypass" => "GDBypass",
 ];
