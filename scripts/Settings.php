@@ -323,8 +323,6 @@ class Settings implements BaseScript {
         ];
         $DB->query2($query, $binds);
 
-        // TODO insert in link tabelle mit linked = 0, diese einträge werden automatisch nach einer stunde nicht verbinden gelöscht. nachdem ein user auf link drückt, wird linked = 1 gesetzt
-
         return true;
     }
 
