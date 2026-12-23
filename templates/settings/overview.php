@@ -64,21 +64,24 @@
         <h3>Account</h3>
         <p>Change your account details</p>
         <div class="separator"></div>
-        <div class="gdSettings__content d-flex flex-md-row flex-column gap-3 w-100">
+        <div class="gdSettings__content d-flex flex-md-row flex-column gap-3 w-100" id="gdLink" data-step="<-GD_STEP->">
             <div class="gdSettings__verify w-100 d-flex flex-column gap-2" id="step1">
                 <p>Step 1: Request a token and copy paste it in GD [How To]</p>
-                <input type="text" placeholder="GD Token" autocomplete="off" value="<-GD_TOKEN->" class="gdInput gdInput--text cursor-pointer">
-                <input type="button" value="Request Token" class="gdBtn" <-GD_TOKEN_EXISTS->>
+                <div class="d-flex flex-row gap-1">
+                    <input type="text" placeholder="GD Token" autocomplete="off" value="<-GD_TOKEN->" class="gdInput gdInput--text cursor-pointer" readonly disabled>
+                    <input type="button" value="Copy" class="gdBtn copy" disabled>
+                </div>
+                <input type="button" value="Request Token" class="gdBtn request" disabled>
             </div>
             <div class="gdSettings__verify w-100 d-flex flex-column gap-2 h-100" id="step2">
                 <p>Step 2: Click "Verify Token" once you've pasted it into GD</p>
-                <input type="text" placeholder="Enter GD Username" class="gdInput gdInput--text">
-                <input type="button" value="Verify Token" class="gdBtn">
+                <input type="text" placeholder="Enter GD Username" class="gdInput gdInput--text" disabled>
+                <input type="button" value="Verify Token" class="gdBtn" disabled>
             </div>
             <div class="gdSettings__verify w-100 d-flex flex-column gap-2 h-100" id="step3">
                 <p>Step 3: Click "Link" to link your GD Account with this Account</p>
-                <input type="button" value="Link" class="gdBtn">
-                <input type="button" value="Unlink" class="gdBtn">
+                <input type="button" value="Link" class="gdBtn link" disabled>
+                <input type="button" value="Unlink" class="gdBtn unlink" disabled>
             </div>
         </div>
     </div>

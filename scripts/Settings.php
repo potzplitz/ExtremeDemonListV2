@@ -19,6 +19,10 @@ class Settings implements BaseScript {
             $this->request_gd_token();
         } else if(ROUTE == "/api/account/gdtoken/validate" && IS_LOGGED_IN) {
             $this->check_token();
+        } else if(ROUTE == "/api/account/gdtoken/link" && IS_LOGGED_IN) {
+            $this->link_account();
+        } else if(ROUTE == "/api/account/gdtoken/unlink" && IS_LOGGED_IN) {
+            $this->unlink_account();
         } else {
             header("Location: " . URL_HTBASE);
         }
@@ -48,6 +52,30 @@ class Settings implements BaseScript {
         ]);
 
         return;
+    }
+
+    private function link_account() {
+        $DB = new Database();
+
+        $query = "UPDATE gd_account_link set linked = 1 where user_id = :user_id and linked = 0";
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        echo_json(["success" => $DB->rows > 0]);
+    }
+
+    private function unlink_account() {
+        $DB = new Database();
+
+        $query = "DELETE from gd_account_link where user_id = :user_id";
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        echo_json(["success" => true]);
     }
 
     private function update_mainpage() {
@@ -168,12 +196,15 @@ class Settings implements BaseScript {
 
         $order = json_decode($settings['mainpage_order'], true) ?? MAINPAGE_SECTIONS;
 
-        $query = "SELECT code from gd_verification_codes where invalid = 0 and user_id = :user_id";
-        $binds = [
-            "user_id" => SESS_USERID 
-        ];
+        $link = $this->get_link_state();
 
+        $query = "SELECT linked from gd_account_link where user_id = :user_id";
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
         $DB->query2($query, $binds);
+
+        $linked = ($DB->rows > 0 ? $DB->RSArray[0]['link'] : 0);
 
         $Template = new Template();
         $Template->load_template("settings/overview.php");
@@ -184,11 +215,34 @@ class Settings implements BaseScript {
             "MAINPAGE_SECTIONS" => $this->render_mainpage_sections($order),
             "MAINPAGE_ORDER" => htmlspecialchars(json_encode($order), ENT_QUOTES),
             "CHECKED" => ($settings['show_changelog'] == 1 ? "checked" : ""),
-            "GD_TOKEN" => $DB->RSArray[0]['code'] ?? "",
-            "GD_TOKEN_EXISTS" => (!empty($DB->RSArray[0]['code']) ? "disabled" : ""),
+            "GD_TOKEN" => $link['token'],
+            "GD_STEP" => $link['step'],
         ]);
         $Template->compile_template();
         $Template->show_template();
+    }
+
+    private function get_link_state(): array {
+        $DB = new Database();
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+
+        $query = "SELECT linked from gd_account_link where user_id = :user_id order by linked desc";
+        $DB->query2($query, $binds);
+
+        if($DB->rows > 0) {
+            return ["step" => (int)$DB->RSArray[0]['linked'] === 1 ? 4 : 3, "token" => ""];
+        }
+
+        $query = "SELECT code from gd_verification_codes where user_id = :user_id and invalid = 0 and expires > current_timestamp order by created_at desc";
+        $DB->query2($query, $binds);
+
+        if($DB->rows > 0) {
+            return ["step" => 2, "token" => $DB->RSArray[0]['code']];
+        }
+
+        return ["step" => 1, "token" => ""];
     }
 
     private function generate_token(): string {
@@ -215,8 +269,10 @@ class Settings implements BaseScript {
         ]);
         $RobApi->start_request($data);
 
+        $account_id = json_decode($RobApi->parse_api_response(), true)['account_id'] ?? -1;
+
         $data = [
-            "targetAccountID" => json_decode($RobApi->parse_api_response(), true)['account_id'] ?? -1,
+            "targetAccountID" => $account_id,
             "secret" => "Wmfd2893gb7"
         ];
 
@@ -226,10 +282,10 @@ class Settings implements BaseScript {
         ]);
         $RobApi->start_request($data);
 
-        echo_json(["success" => $this->validate_token(json_decode($RobApi->parse_api_response(), true)['token'] ?? "")]);
+        echo_json(["success" => $this->validate_token((json_decode($RobApi->parse_api_response(), true)['token'] ?? ""), $account_id)]);
     }
 
-    private function validate_token(string $token) {
+    private function validate_token(string $token, string $account_id) {
         
         $DB = new Database();
 
@@ -255,10 +311,19 @@ class Settings implements BaseScript {
             return false;
         }
 
+        // invalidate used token
         $query = "UPDATE gd_verification_codes set invalid = 1 where code = :code and user_id = :user_id";
         $binds = [
             "code" => $token,
             "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        // create unactivated account link
+        $query = "INSERT into gd_account_link (user_id, gd_account_id, linked_at, linked) values (:user_id, :account_id, current_timestamp, 0)";
+        $binds = [
+            "user_id" => SESS_USERID,
+            "account_id" => $account_id
         ];
         $DB->query2($query, $binds);
 

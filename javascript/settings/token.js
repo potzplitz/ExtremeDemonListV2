@@ -1,53 +1,82 @@
 $(document).ready(function() {
+    const $token = $('#step1 .gdInput');
+    const $username = $('#step2 .gdInput');
+    const $verify = $('#step2 .gdBtn');
 
-    $('#step1').find('.gdBtn').on('click', () => {
-        getData();
-    });
+    // einzige Stelle, die Felder und Buttons an- oder ausschaltet
+    function setStep(step) {
+        $('#step1 .request').prop('disabled', step !== 1);
+        $('#step1 .gdInput, #step1 .copy').prop('disabled', step !== 2);
+        $('#step2 .gdInput, #step2 .gdBtn').prop('disabled', step !== 2);
+        $('#step3 .link').prop('disabled', step !== 3);
+        $('#step3 .unlink').prop('disabled', step !== 4);
+    }
 
-    $('#step2').find('.gdBtn').on('click', () => {
-        validateToken();
-    });
+    function restart() {
+        $token.val('');
+        $username.val('');
+        $verify.val('Verify Token');
+        setStep(1);
+    }
 
-    async function getData() {
-        let url = "/api/account/gdtoken/request";
+    async function api(action, params = null) {
+        const query = params ? '?' + new URLSearchParams(params) : '';
+        const response = await fetch('/api/account/gdtoken/' + action + query);
+        if(!response.ok) {
+            throw new Error(action + ': HTTP ' + response.status);
+        }
+        return response.json();
+    }
 
+    $('#step1 .request').on('click', async () => {
         try {
-            const response = await fetch(url);
-            if(!response.ok) {
-                throw new Error("error");
-            }
-
-            const result = await response.json();
-
-            $('#step1').find(".gdInput").val(result.token)
-
+            const result = await api('request');
+            $token.val(result.token);
+            setStep(2);
         } catch(error) {
             console.log(error);
         }
-    }
+    });
 
-    async function validateToken() {
-        let url = "/api/account/gdtoken/validate";
+    $('#step1 .copy').on('click', () => {
+        navigator.clipboard.writeText($token.val());
+    });
 
-        const username = $('#step2').find('.gdInput').val();
+    $verify.on('click', async () => {
+        $verify.prop('disabled', true);
 
         try {
-            const response = await fetch(url + "?" + new URLSearchParams({gd_username: username}));
-            if(!response.ok) {
-                throw new Error("error");
+            const result = await api('validate', {gd_username: $username.val()});
+            if(result.success) {
+                $verify.val('Validation Successful!');
+                setStep(3);
+                return;
             }
-
-            const result = await response.json();
-
-            if(result.success == true) {
-                $('#step2').find(".gdBtn").val("Validation Successful!").prop("disabled", true);
-                $('#step2').find(".gdInput").prop("disabled", true);
-            } else {
-                $('#step2').find(".gdBtn").val("Validation Failed, Try again later!")
-            }
-
+            $verify.val('Validation Failed, Try again later!');
         } catch(error) {
             console.log(error);
         }
-    }
+
+        $verify.prop('disabled', false);
+    });
+
+    $('#step3 .link').on('click', async () => {
+        try {
+            const result = await api('link');
+            result.success ? setStep(4) : restart();
+        } catch(error) {
+            console.log(error);
+        }
+    });
+
+    $('#step3 .unlink').on('click', async () => {
+        try {
+            await api('unlink');
+            restart();
+        } catch(error) {
+            console.log(error);
+        }
+    });
+
+    setStep(Number($('#gdLink').data('step')));
 });

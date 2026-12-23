@@ -29,4 +29,6 @@ const ROUTEMAP = [
     "/api/auth/session/renew" => "RenewToken",
     "/api/account/gdtoken/request" => "Settings",
     "/api/account/gdtoken/validate" => "Settings",
+    "/api/account/gdtoken/link" => "Settings",
+    "/api/account/gdtoken/unlink" => "Settings",
 ];
