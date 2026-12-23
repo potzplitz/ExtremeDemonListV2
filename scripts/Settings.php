@@ -307,10 +307,6 @@ class Settings implements BaseScript {
             return false;
         }
 
-        if($exploded_token[1] != strtotime($DB->RSArray[0]['created_at'])) {
-            return false;
-        }
-
         // invalidate used token
         $query = "UPDATE gd_verification_codes set invalid = 1 where code = :code and user_id = :user_id";
         $binds = [
