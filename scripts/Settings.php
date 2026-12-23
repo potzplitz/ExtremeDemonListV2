@@ -4,6 +4,7 @@ class Settings implements BaseScript {
     public function init() {
         MainController::addJavascript("settings/profilepictureupload.js");
         MainController::addJavascript("settings/mainpageorder.js");
+        MainController::addJavascript("settings/token.js");
         MainController::setTitle("Settings");
 
         if(ROUTE == "/account/settings" && IS_LOGGED_IN && empty(INS)) {
@@ -14,8 +15,69 @@ class Settings implements BaseScript {
             $this->update_pfp();
         } else if(ROUTE == "/account/settings" && IS_LOGGED_IN && !empty(INS['order_mainpage']) || !empty(INS['toggle_changelog'])) {
             $this->update_mainpage();
+        } else if(ROUTE == "/api/account/gdtoken/request" && IS_LOGGED_IN) {
+            $this->request_gd_token();
+        } else if(ROUTE == "/api/account/gdtoken/validate" && IS_LOGGED_IN) {
+            $this->check_token();
+        } else if(ROUTE == "/api/account/gdtoken/link" && IS_LOGGED_IN) {
+            $this->link_account();
+        } else if(ROUTE == "/api/account/gdtoken/unlink" && IS_LOGGED_IN) {
+            $this->unlink_account();
+        } else {
+            header("Location: " . URL_HTBASE);
         }
     }
+
+    private function request_gd_token() {
+        $DB = new Database();
+
+        $query = "UPDATE gd_verification_codes set invalid = 1 where user_id = :user_id";
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        $token = $this->generate_token();
+
+        $query = "INSERT into gd_verification_codes (user_id, code, created_at, expires, invalid) values (:user_id, :code, current_timestamp, current_timestamp + interval '59 minute', 0)";
+        $binds = [
+            "user_id" => SESS_USERID,
+            "code" => $token,
+        ];
+
+        $DB->query2($query, $binds);
+
+        echo_json([
+            "token" => $token
+        ]);
+
+        return;
+    }
+
+    private function link_account() {
+        $DB = new Database();
+
+        $query = "UPDATE gd_account_link set linked = 1 where user_id = :user_id and linked = 0";
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        echo_json(["success" => $DB->rows > 0]);
+    }
+
+    private function unlink_account() {
+        $DB = new Database();
+
+        $query = "DELETE from gd_account_link where user_id = :user_id";
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        echo_json(["success" => true]);
+    }
+
     private function update_mainpage() {
         $DB = new Database();
 
@@ -126,11 +188,23 @@ class Settings implements BaseScript {
     }
 
     private function show_settings() {
+
+        $DB = new Database();
         
         $user = $this->get_userdata();
         $settings = $this->get_settings();
 
         $order = json_decode($settings['mainpage_order'], true) ?? MAINPAGE_SECTIONS;
+
+        $link = $this->get_link_state();
+
+        $query = "SELECT linked from gd_account_link where user_id = :user_id";
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        $linked = ($DB->rows > 0 ? $DB->RSArray[0]['link'] : 0);
 
         $Template = new Template();
         $Template->load_template("settings/overview.php");
@@ -141,9 +215,121 @@ class Settings implements BaseScript {
             "MAINPAGE_SECTIONS" => $this->render_mainpage_sections($order),
             "MAINPAGE_ORDER" => htmlspecialchars(json_encode($order), ENT_QUOTES),
             "CHECKED" => ($settings['show_changelog'] == 1 ? "checked" : ""),
+            "GD_TOKEN" => $link['token'],
+            "GD_STEP" => $link['step'],
         ]);
         $Template->compile_template();
         $Template->show_template();
+    }
+
+    private function get_link_state(): array {
+        $DB = new Database();
+        $binds = [
+            "user_id" => SESS_USERID
+        ];
+
+        $query = "SELECT linked from gd_account_link where user_id = :user_id order by linked desc";
+        $DB->query2($query, $binds);
+
+        if($DB->rows > 0) {
+            return ["step" => (int)$DB->RSArray[0]['linked'] === 1 ? 4 : 3, "token" => ""];
+        }
+
+        $query = "SELECT code from gd_verification_codes where user_id = :user_id and invalid = 0 and expires > current_timestamp order by created_at desc";
+        $DB->query2($query, $binds);
+
+        if($DB->rows > 0) {
+            return ["step" => 2, "token" => $DB->RSArray[0]['code']];
+        }
+
+        return ["step" => 1, "token" => ""];
+    }
+
+    private function generate_token(): string {
+        $prefix = "GDL";
+        $timestamp = time();
+        $random = bin2hex(random_bytes(4));
+
+        return "{$prefix}-{$timestamp}-{$random}";
+    }
+
+    private function check_token() {
+
+        $data = [
+            "str" => INS['gd_username'],
+            "secret" => "Wmfd2893gb7"
+        ];
+
+        $RobApi = new RobApi();
+        $RobApi->set_rob_script("getGJUsers20.php");
+        $RobApi->set_request_method(Methods::POST);
+        $RobApi->set_keymap([
+            1  => 'username',
+            16 => 'account_id',
+        ]);
+        $RobApi->start_request($data);
+
+        $account_id = json_decode($RobApi->parse_api_response(), true)['account_id'] ?? -1;
+
+        $data = [
+            "targetAccountID" => $account_id,
+            "secret" => "Wmfd2893gb7"
+        ];
+
+        $RobApi->set_rob_script("getGJUserInfo20.php");
+        $RobApi->set_keymap([
+            61 => "token"
+        ]);
+        $RobApi->start_request($data);
+
+        echo_json(["success" => $this->validate_token((json_decode($RobApi->parse_api_response(), true)['token'] ?? ""), $account_id)]);
+    }
+
+    private function validate_token(string $token, string $account_id) {
+        
+        $DB = new Database();
+
+        $query = "SELECT * from gd_verification_codes where user_id = :user_id and expires > current_timestamp and invalid = 0 and code = :code order by created_at desc";
+        $binds = [
+            "user_id" => SESS_USERID,
+            "code" => $token
+        ];
+
+        $DB->query2($query, $binds);
+
+        if($DB->rows <= 0) {
+            return false;
+        }
+
+        $exploded_token = explode("-", $token);
+
+        if($exploded_token[0] != "GDL") {
+            return false;
+        }
+
+        if($exploded_token[1] != strtotime($DB->RSArray[0]['created_at'])) {
+            return false;
+        }
+
+        // invalidate used token
+        $query = "UPDATE gd_verification_codes set invalid = 1 where code = :code and user_id = :user_id";
+        $binds = [
+            "code" => $token,
+            "user_id" => SESS_USERID
+        ];
+        $DB->query2($query, $binds);
+
+        // create unactivated account link
+        $query = "INSERT into gd_account_link (user_id, gd_account_id, linked_at, linked) values (:user_id, :account_id, current_timestamp, 0)";
+        $binds = [
+            "user_id" => SESS_USERID,
+            "account_id" => $account_id
+        ];
+        $DB->query2($query, $binds);
+
+        // TODO insert in link tabelle mit linked = 0, diese einträge werden automatisch nach einer stunde nicht verbinden gelöscht. nachdem ein user auf link drückt, wird linked = 1 gesetzt
+
+        return true;
     }
 
     private function get_settings() {
