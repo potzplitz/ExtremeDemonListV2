@@ -34,7 +34,7 @@ class Start implements BaseScript {
             "RANDOM_LEVEL" => $this->get_random_level(),
             "SECTIONS" => $rows,
             "CHANGELOG" => htmlspecialchars($changelog, ENT_QUOTES),
-            "CHANGELOG_SHOW" => $changelog !== "" ? "true" : "false",
+            "CHANGELOG_SHOW" => ($changelog !== "" && $show_changelog) ? "true" : "false",
             "CHANGELOG_RELEASE_ID" => (string)$this->changelog_release_id
         ]);
         $Template->compile_template();
@@ -55,7 +55,10 @@ class Start implements BaseScript {
     private function set_read() {
         $DB = new Database();
 
-        $query = "INSERT into user_changelog_status (user_id, last_seen_release_id, last_seen_at) values (:user_id, :last_seen_release_id, current_timestamp) on conflict (user_id) do update set last_seen_release_id = excluded.last_seen_release_id, last_seen_at = current_timestamp";
+        $query = "INSERT into user_changelog_status (user_id, last_seen_release_id, last_seen_at) values
+                     (:user_id, :last_seen_release_id, current_timestamp) 
+                     on conflict (user_id) do update set last_seen_release_id = excluded.last_seen_release_id, last_seen_at = current_timestamp";
+
         $binds = [
             "user_id" => SESS_USERID,
             "last_seen_release_id" => INS['release_id']
