@@ -114,9 +114,9 @@ class GDList implements BaseScript {
 
         $seperator = "
             <div class='d-flex flex-row gap-3 align-items-center justify-content-center'>
-                <div class='w-100 my-4 seperator'></div>
+                <div class='w-100 my-4 separator'></div>
                 <p class='mt-3'>LEGACY</p>
-                <div class='w-100 my-4 seperator'></div>
+                <div class='w-100 my-4 separator'></div>
             </div>
         ";
 
